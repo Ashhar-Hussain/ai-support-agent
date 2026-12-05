@@ -1,0 +1,36 @@
+{
+  "name": "ai-support-agent",
+  "version": "1.0.0",
+  "description": "Customer-support AI agent that uses tools (order lookup, stock, returns, bookings, tickets, handoff) with guardrails in code. Runs free with a built-in planner, or with any OpenAI-compatible LLM.",
+  "main": "src/agent.js",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "python3 -m http.server 8080",
+    "chat": "node bin/chat.mjs",
+    "eval:llm": "node tests/eval-llm.mjs"
+  },
+  "keywords": [
+    "ai-agent",
+    "tool-calling",
+    "function-calling",
+    "customer-support",
+    "chatbot",
+    "llm",
+    "guardrails",
+    "openai-compatible"
+  ],
+  "author": "Ashhar Hussain",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "support-agent": "bin/chat.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ashhar-Hussain/ai-support-agent.git"
+  },
+  "homepage": "https://support-agent-tools.netlify.app"
+}

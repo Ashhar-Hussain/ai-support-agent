@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Support Agent with Tools: live demo</title>
+<meta name="description" content="A customer-support AI agent that looks up orders, checks stock, starts returns, books appointments, opens tickets and hands off to a person, with guardrails in code. Try it free in your browser.">
+<meta property="og:title" content="AI Support Agent with Tools">
+<meta property="og:description" content="Order lookup, stock, returns, bookings, tickets and human handoff, with guardrails in code. Watch every tool call live.">
+<meta property="og:image" content="https://support-agent-tools.netlify.app/assets/cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='10' width='52' height='38' rx='12' fill='%230b1f1a' stroke='%2334d399' stroke-width='4'/%3E%3Ccircle cx='24' cy='29' r='4' fill='%2334d399'/%3E%3Ccircle cx='40' cy='29' r='4' fill='%2334d399'/%3E%3Cpath d='M20 48l-6 10 14-10' fill='%2334d399'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<header class="top wrap">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true"><rect x="3" y="6" width="34" height="24" rx="8" fill="#0b1f1a" stroke="#34d399" stroke-width="2.4"/><circle cx="15" cy="18" r="2.6" fill="#34d399"/><circle cx="25" cy="18" r="2.6" fill="#34d399"/><path d="M12 30l-4 7 10-7" fill="#34d399"/></svg>
+    <span>AI Support Agent <em>with tools</em></span>
+  </div>
+  <nav class="toplinks">
+    <a href="#how">How it works</a>
+    <a class="ghost" href="https://github.com/Ashhar-Hussain/ai-support-agent" target="_blank" rel="noopener">Source code</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>A support agent that <span class="grad">does the work</span>, not just the talking.</h1>
+    <p class="lede">It looks up orders, checks stock, starts returns, books appointments, opens tickets and hands off to a person. The guardrails are in code: order details only with the matching email, and nothing changes until the customer says yes. Watch every tool call on the right.</p>
+  </section>
+
+  <section class="app">
+    <div class="chat card" aria-label="Chat with the store assistant">
+      <div class="chat-head">
+        <div class="avatar" aria-hidden="true">SL</div>
+        <div>
+          <div class="store">Summit Lark Outfitters</div>
+          <div class="status"><span class="dot"></span> Support assistant · made-up store for this demo</div>
+        </div>
+        <button class="btn small quiet" id="reset" type="button" title="Start a new conversation">New chat</button>
+      </div>
+      <div class="messages" id="messages" role="log" aria-live="polite"></div>
+      <div class="chips" id="chips" aria-label="Try one of these"></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <label for="input" class="sr-only">Your message</label>
+        <input id="input" type="text" placeholder="Ask about an order, stock, returns, bookings..." maxlength="500">
+        <button class="btn primary" type="submit" id="sendBtn" aria-label="Send">Send</button>
+      </form>
+      <div class="mode">
+        <label><input type="radio" name="mode" value="rule" checked> Built-in planner <span class="muted">(free, instant)</span></label>
+        <label><input type="radio" name="mode" value="llm"> Your own LLM <span class="muted">(OpenAI-compatible)</span></label>
+      </div>
+      <div class="llm-form" id="llmForm" hidden>
+        <label>Base URL <input id="llmUrl" type="url" value="https://api.openai.com/v1"></label>
+        <label>Model <input id="llmModel" type="text" value="gpt-4o-mini"></label>
+        <label>API key <input id="llmKey" type="password" placeholder="sk-..." autocomplete="off"></label>
+        <p class="muted small">Your key stays in this tab and is sent only to the base URL above. The provider must allow browser requests; the command-line version has no such limit.</p>
+      </div>
+    </div>
+
+    <aside class="side card">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="steps" class="tab on">Agent steps</button>
+        <button role="tab" aria-selected="false" data-tab="data" class="tab">Demo data</button>
+      </div>
+      <div class="pane" id="pane-steps">
+        <div id="steps" class="steps"><p class="empty">Send a message and the tools the agent calls show up here: the arguments it chose, and what each tool returned.</p></div>
+      </div>
+      <div class="pane" id="pane-data" hidden></div>
+    </aside>
+  </section>
+
+  <section class="how" id="how">
+    <h2>How it works</h2>
+    <div class="grid3">
+      <article class="step"><span class="num">1</span><h3>Plan</h3><p>A planner reads the message, keeps track of what the customer wants and what is still missing, and decides which tool to call next. Use the built-in planner for free, or plug in any OpenAI-compatible model with the same tools.</p></article>
+      <article class="step"><span class="num">2</span><h3>Act with tools</h3><p>Eight tools with JSON schemas: help search, stock check, order lookup, start return, free slots, book appointment, open ticket and hand off to a person. Each returns structured data, never made-up facts.</p></article>
+      <article class="step"><span class="num">3</span><h3>Guard</h3><p>Rules live in the tool code, so they hold whatever model is in charge: order details need the matching email; returns, bookings and tickets need a summary and the customer's yes; the 30-day window and final-sale rules are checked; requests to break the rules are refused.</p></article>
+    </div>
+    <div class="tested">
+      <div class="score"><b>38 / 38</b><span>scripted conversations pass<br>(happy paths, refusals, edge cases)</span></div>
+      <div class="score"><b>51</b><span>automated tests in CI<br>incl. a model that tries to skip steps</span></div>
+      <div class="score"><b>0</b><span>API keys needed for the demo<br>plug in your own model anytime</span></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot wrap">
+  <p>Built by <a href="https://github.com/Ashhar-Hussain" target="_blank" rel="noopener">Ashhar Hussain</a>. Plain JavaScript; the same agent runs in the browser, in Node and on a server. The store, orders and people are made up.</p>
+  <p>Want this on your website, WhatsApp or helpdesk, connected to your own orders and calendar? <a href="https://github.com/Ashhar-Hussain" target="_blank" rel="noopener">Get in touch</a>.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
