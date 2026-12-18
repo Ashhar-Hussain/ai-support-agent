@@ -10,7 +10,7 @@ from agent_service import grounding
     ("واپسی کی پالیسی کیا ہے؟", "ur", "returns"),
     ("اسٹور کب کھلتا ہے؟", "ur", "store"),
 ])
-def test_retrieval_finds_the_article_in_both_stores(agent, q, lang, article):
+def test_retrieval_finds_the_article_in_every_store(agent, q, lang, article):
     hits = agent.retriever.search(q, lang, k=3)
     assert hits[0].article == article
     assert all(h.lang == lang for h in hits)
@@ -40,3 +40,13 @@ def test_grounding_keeps_supported_and_drops_made_up_sentences():
 
 def test_grounding_ignores_citation_marks():
     assert grounding.check("Express shipping costs $15 and arrives in 2 business days. [1]", SRC)["grounded"]
+
+
+def test_llamaindex_store_embeds_text_itself():
+    """The LlamaIndex index can also embed a plain-text query with the wrapped embedder."""
+    from agent_service.retrieval import Retriever
+    r = Retriever(store="llamaindex")
+    model = r.store._embed_model()
+    assert len(model.get_text_embedding("express shipping")) == r.vecs.shape[1]
+    hits = r.store.index.as_retriever(similarity_top_k=3).retrieve("How much does express shipping cost?")
+    assert hits[0].node.metadata["article"] == "shipping"

@@ -1,4 +1,4 @@
-"""Scores the agent on eval/cases.json with both vector stores. Usage: python -m eval.run_eval [--check]"""
+"""Scores the agent on eval/cases.json with each vector store (FAISS, ChromaDB, LlamaIndex). Usage: python -m eval.run_eval [--check]"""
 from __future__ import annotations
 
 import json
@@ -49,7 +49,7 @@ def run(store: str, cases: list) -> dict:
 
 if __name__ == "__main__":
     cases = json.loads((ROOT / "eval" / "cases.json").read_text(encoding="utf-8"))
-    results = {"conversations": len(cases), "runs": [run(s, cases) for s in ("faiss", "chroma")]}
+    results = {"conversations": len(cases), "runs": [run(s, cases) for s in ("faiss", "chroma", "llamaindex")]}
     (ROOT / "eval" / "results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     for r in results["runs"]:
         print(json.dumps({k: v for k, v in r.items() if k != "failures"}, ensure_ascii=False))

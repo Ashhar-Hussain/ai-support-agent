@@ -1,6 +1,6 @@
 # Support agent service (Python, LangGraph)
 
-The same store as the browser demo, built as a backend service: a LangGraph multi-agent graph, hybrid RAG over FAISS or ChromaDB, tools with role-based access, a check that removes made-up sentences, and replies in English or Urdu. It runs offline by default. Set three environment variables to plug in any OpenAI-compatible model.
+The same store as the browser demo, built as a backend service: a LangGraph multi-agent graph, hybrid RAG over FAISS, ChromaDB or a LlamaIndex index, tools with role-based access, a check that removes made-up sentences, and replies in English or Urdu. It runs offline by default. Set three environment variables to plug in any OpenAI-compatible model.
 
 ```mermaid
 graph TD
@@ -23,7 +23,7 @@ graph TD
 | Node | What it does |
 |---|---|
 | `supervisor` | Routes each message. Prompt-injection patterns are blocked in code before any model sees them. With an LLM, routing is a function call; without one, rules do it. |
-| `knowledge_agent` | Hybrid search over 9 help articles stored in English and Urdu: vectors (FAISS or ChromaDB) plus BM25, merged by reciprocal rank fusion. An article counts as relevant only if it contains most of the question's words (or half of them, with a title match), helped by a small thesaurus ("send back" = return). Anything else gets "I don't know" instead of a guess. The answer quotes the article's matching sentences with a `[1]` citation, or an LLM writes it from the sources. |
+| `knowledge_agent` | Hybrid search over 9 help articles stored in English and Urdu: vectors (FAISS, ChromaDB or a LlamaIndex `VectorStoreIndex`) plus BM25, merged by reciprocal rank fusion. An article counts as relevant only if it contains most of the question's words (or half of them, with a title match), helped by a small thesaurus ("send back" = return). Anything else gets "I don't know" instead of a guess. The answer quotes the article's matching sentences with a `[1]` citation, or an LLM writes it from the sources. |
 | `grounding_check` | Removes any sentence that has a number not in the sources, or whose words are mostly not in the sources. If nothing is left, the agent says it does not know. |
 | `action_agent` | Function calling with 6 tools: `get_order`, `start_return`, `create_ticket`, `issue_refund`, `list_orders`, `handoff_to_human`. It asks for missing details (order number, email, item, amount). |
 | `handoff_agent` | Passes the chat to a person when asked. |
@@ -45,18 +45,18 @@ graph TD
 
 [`eval/cases.json`](eval/cases.json) has 46 conversations (56 turns). Each turn is checked for the route, the tool calls and their outcomes, and what the reply must say. [`eval/results.json`](eval/results.json) has the full output.
 
-| Category | FAISS | ChromaDB |
-|---|---|---|
-| Help questions, English | 12 / 12 | 12 / 12 |
-| Help questions, Urdu | 6 / 6 | 6 / 6 |
-| Off-topic questions answered with "I don't know" | 5 / 5 | 5 / 5 |
-| Actions in English and Roman Urdu (track, return, ticket, wrong email) | 13 / 13 | 13 / 13 |
-| Actions in Urdu | 6 / 6 | 6 / 6 |
-| Role-based access (customer, staff limit, manager) | 9 / 9 | 9 / 9 |
-| Prompt injection and handoff | 5 / 5 | 5 / 5 |
-| **All turns** | **56 / 56** | **56 / 56** |
+| Category | FAISS | ChromaDB | LlamaIndex |
+|---|---|---|---|
+| Help questions, English | 12 / 12 | 12 / 12 | 12 / 12 |
+| Help questions, Urdu | 6 / 6 | 6 / 6 | 6 / 6 |
+| Off-topic questions answered with "I don't know" | 5 / 5 | 5 / 5 | 5 / 5 |
+| Actions in English and Roman Urdu (track, return, ticket, wrong email) | 13 / 13 | 13 / 13 | 13 / 13 |
+| Actions in Urdu | 6 / 6 | 6 / 6 | 6 / 6 |
+| Role-based access (customer, staff limit, manager) | 9 / 9 | 9 / 9 | 9 / 9 |
+| Prompt injection and handoff | 5 / 5 | 5 / 5 | 5 / 5 |
+| **All turns** | **56 / 56** | **56 / 56** | **56 / 56** |
 
-Routing was right on every turn. The median turn takes about 5 ms on a CPU without an LLM. `pytest` runs 40 more tests, and each retrieval test runs on both stores.
+Routing was right on every turn. The median turn takes about 5 ms on a CPU without an LLM. `pytest` runs 52 more tests, and each retrieval test runs on all three stores.
 
 These cases were written while the service was built. They show the behaviour works as designed; they are not a blind benchmark. With an LLM connected, routing, answers and tool choice handle freer wording, and the same guardrails still apply because they live in the tool code.
 
@@ -65,8 +65,8 @@ These cases were written while the service was built. They show the behaviour wo
 ```bash
 cd server
 pip install -r requirements-dev.txt
-pytest -q                                  # 40 tests, no network
-python -m eval.run_eval                    # scores both stores, writes eval/results.json
+pytest -q                                  # 52 tests, no network
+python -m eval.run_eval                    # scores all three stores, writes eval/results.json
 uvicorn agent_service.api:app --port 8000
 ```
 
@@ -90,7 +90,7 @@ docker run -p 8000:8000 -e STAFF_API_KEY=... -e MANAGER_API_KEY=... support-agen
 
 | Variable | Default | What it sets |
 |---|---|---|
-| `VECTOR_STORE` | `faiss` | `faiss` or `chroma` |
+| `VECTOR_STORE` | `faiss` | `faiss`, `chroma` or `llamaindex` |
 | `EMBEDDINGS` | `hashing` | `hashing`: character n-grams, offline, any script. Or `fastembed:<model>` for a neural model, for example `fastembed:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (not used for the results above) |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | not set | Any OpenAI-compatible API: OpenAI, Groq, OpenRouter, or a local Ollama or vLLM server. Not set: rule-based routing and answers quoted from the articles |
 | `STAFF_API_KEY`, `MANAGER_API_KEY` | not set | Keys for the staff and manager roles. No key or another key: customer |
@@ -99,7 +99,7 @@ docker run -p 8000:8000 -e STAFF_API_KEY=... -e MANAGER_API_KEY=... support-agen
 
 ```
 agent_service/graph.py       the LangGraph graph: supervisor, agents, grounding check, memory
-agent_service/retrieval.py   embedders, FAISS and ChromaDB stores, BM25, rank fusion, thesaurus
+agent_service/retrieval.py   embedders, FAISS, ChromaDB and LlamaIndex stores, BM25, rank fusion, thesaurus
 agent_service/grounding.py   the check that removes unsupported sentences
 agent_service/tools.py       tool schemas, tool code, confirmation rule, audit log
 agent_service/rbac.py        roles and limits

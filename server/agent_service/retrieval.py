@@ -1,5 +1,5 @@
-"""Hybrid retrieval over the help articles: a vector store (FAISS or ChromaDB) plus BM25, fused by
-reciprocal rank. Works in English and Urdu.
+"""Hybrid retrieval over the help articles: a vector store (FAISS, ChromaDB or a LlamaIndex index) plus
+BM25, fused by reciprocal rank. Works in English and Urdu.
 
 The default embedder hashes character n-grams, so it runs offline, needs no model download and handles
 any script. Set EMBEDDINGS=fastembed:<model> to use a neural model instead (for example
@@ -151,8 +151,62 @@ class ChromaStore:
         return [(int(i), 1.0 - float(d)) for i, d in zip(res["ids"][0], res["distances"][0])]
 
 
-def make_store(kind: str, dim: int):
-    return ChromaStore(dim) if kind == "chroma" else FaissStore(dim)
+class LlamaIndexStore:
+    """LlamaIndex VectorStoreIndex over the same passages. Nodes carry the precomputed vectors and the
+    language as metadata; queries pass their vector in a QueryBundle and filter by language."""
+    name = "llamaindex"
+
+    def __init__(self, dim: int, embedder=None):
+        self.dim, self.embedder, self.index, self.n = dim, embedder or make_embedder(), None, 0
+
+    def _embed_model(self):
+        from llama_index.core.embeddings import BaseEmbedding
+        from pydantic import PrivateAttr
+
+        class Wrapped(BaseEmbedding):          # lets LlamaIndex embed text itself with the same embedder
+            _e: object = PrivateAttr()
+
+            def __init__(self, e, **kw):
+                super().__init__(model_name=e.name, **kw)
+                self._e = e
+
+            def _get_query_embedding(self, query: str) -> list[float]:
+                return self._e.embed([query])[0].tolist()
+
+            def _get_text_embedding(self, text: str) -> list[float]:
+                return self._e.embed([text])[0].tolist()
+
+            async def _aget_query_embedding(self, query: str) -> list[float]:
+                return self._get_query_embedding(query)
+
+        return Wrapped(self.embedder)
+
+    def add(self, vecs: np.ndarray, metas: list[dict]):
+        from llama_index.core import VectorStoreIndex
+        from llama_index.core.schema import TextNode
+        nodes = [TextNode(id_=str(self.n + i), text=m["index_text"], embedding=v.tolist(),
+                          metadata={"i": self.n + i, "lang": m["lang"], "article": m["article"]})
+                 for i, (v, m) in enumerate(zip(vecs, metas))]
+        if self.index is None:
+            self.index = VectorStoreIndex(nodes, embed_model=self._embed_model())
+        else:
+            self.index.insert_nodes(nodes)
+        self.n += len(metas)
+
+    def search(self, vec: np.ndarray, k: int, lang: str) -> list[tuple[int, float]]:
+        from llama_index.core.schema import QueryBundle
+        from llama_index.core.vector_stores import ExactMatchFilter, MetadataFilters
+        retriever = self.index.as_retriever(similarity_top_k=k, filters=MetadataFilters(filters=[ExactMatchFilter(key="lang", value=lang)]))
+        hits = retriever.retrieve(QueryBundle(query_str="", embedding=vec.tolist()))
+        return [(int(h.node.metadata["i"]), float(h.score)) for h in hits]
+
+
+def make_store(kind: str, dim: int, embedder=None):
+    if kind == "chroma":
+        return ChromaStore(dim)
+    if kind == "llamaindex":
+        return LlamaIndexStore(dim, embedder)
+    return FaissStore(dim)
 
 
 # ---------- BM25 ----------
@@ -201,7 +255,7 @@ class Retriever:
                     self.passages.append({"text": s, "article": art["id"], "title": art["title"][lang], "lang": lang,
                                           "index_text": f"{art['title'][lang]}: {s}"})   # the title helps both searches
         self.vecs = self.embedder.embed([p["index_text"] for p in self.passages])
-        self.store = make_store(store or os.getenv("VECTOR_STORE", "faiss"), self.vecs.shape[1])
+        self.store = make_store(store or os.getenv("VECTOR_STORE", "faiss"), self.vecs.shape[1], self.embedder)
         self.store.add(self.vecs, self.passages)
         self.bm25 = BM25([tokens(p["index_text"]) for p in self.passages])
 

@@ -10,7 +10,7 @@ from agent_service.graph import SupportAgent  # noqa: E402
 TODAY = date(2026, 12, 18)
 
 
-@pytest.fixture(params=["faiss", "chroma"])
+@pytest.fixture(params=["faiss", "chroma", "llamaindex"])
 def agent(request):
     return SupportAgent(store=request.param, today=TODAY, use_env_llm=False)
 
