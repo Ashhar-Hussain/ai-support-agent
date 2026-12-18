@@ -31,3 +31,16 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
       - run: python -m eval.run_eval --check
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t support-agent server
+      - name: Start the service and ask it a question
+        run: |
+          docker run -d -p 8000:8000 --name agent support-agent
+          for i in $(seq 1 40); do curl -sf localhost:8000/health && break; sleep 2; done
+          curl -sf localhost:8000/health
+          curl -sf localhost:8000/chat -H 'content-type: application/json' \
+            -d '{"session_id": "ci", "message": "What does express shipping cost?"}' | tee reply.json
+          grep -q '\$15' reply.json
