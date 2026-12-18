@@ -6,7 +6,9 @@
 
 A customer-support agent that does the work, not just the talking. It looks up orders, checks stock and sizes, starts returns, finds free appointment times and books them, opens tickets, and hands off to a person. The guardrails live in the tool code, so they hold whichever model is in charge.
 
-**Live demo: [support-agent-tools.netlify.app](https://support-agent-tools.netlify.app)**. It runs free in your browser with the built-in planner, and the right-hand panel shows every tool call, its arguments and its result. You can also plug in your own OpenAI-compatible model with the same tools.
+**Live demo: [support-agent-tools.netlify.app](https://support-agent-tools.netlify.app)**. It runs free in your browser with the built-in planner, and the right-hand panel shows every tool call, its arguments and its result. You can type or speak, and have the replies read aloud. You can also plug in your own OpenAI-compatible model with the same tools.
+
+**Backend service: [`server/`](server/README.md)**. The same store as a Python service: a LangGraph multi-agent graph, hybrid RAG over FAISS or ChromaDB, function-calling tools with role-based access and an audit log, a check that removes made-up sentences, English and Urdu, FastAPI and Docker. It passes 56 of 56 evaluation turns on both vector stores.
 
 ![AI support agent with tools](assets/cover.png)
 
@@ -24,6 +26,10 @@ A customer-support agent that does the work, not just the talking. It looks up o
 | `handoff_to_human` | Passes the chat to a person | Triggered on request, anger, legal or safety words |
 
 The confirmation rule is enforced by the runtime, not by the prompt: an action tool returns a summary and stores it as pending. A call with `confirmed: true` only goes through if it matches that summary **and** the customer's latest message is a yes. A model that tries to skip the step is stopped (see `tests/llm.test.mjs`). Requests to ignore the rules or to list other customers' data are refused.
+
+## Voice
+
+The mic button turns speech into a message, and "Read replies aloud" speaks each answer. Both use the browser's built-in Web Speech API, so there is nothing to install (in Chrome, speech input is processed by Google's speech service). Speech input works in Chrome and Edge; speech output works in every modern browser. Urdu speech is offered with your own LLM, since the built-in planner understands English. Replies in Urdu script are read with an Urdu voice when the device has one.
 
 ## Two ways to run the brain
 
@@ -75,6 +81,7 @@ src/nlu.js                       dates, times, sizes, emails, phones, products, 
 src/store.js                     demo data for a made-up store (dates relative to today)
 bin/chat.mjs                     terminal chat
 tests/                           scenarios, tool tests, adapter tests, LLM evaluation
+server/                          the Python service: LangGraph, FAISS or ChromaDB, FastAPI, Docker
 ```
 
 ## Notes

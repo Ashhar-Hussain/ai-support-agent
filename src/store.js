@@ -35,7 +35,7 @@ export const HELP = [
   { id: 'store', title: 'Store hours and location', text: 'Our store at 42 Alder Street is open Monday to Saturday from 10:00 to 18:00 and closed on Sunday. Workshop services are by appointment.' },
   { id: 'workshop', title: 'Workshop services', text: 'Bike tune-up: $65, about 60 minutes. Ski boot fitting: $40, about 45 minutes. Book a time Monday to Saturday between 10:00 and 17:00.' },
   { id: 'gift-cards', title: 'Gift cards', text: 'Gift cards come in amounts from $25 to $500, never expire and can be used online or in the store.' },
-  { id: 'payment', title: 'Payment', text: 'We accept Visa, Mastercard, American Express, PayPal and gift cards. Orders over $100 can be paid in 4 interest-free instalments.' },
+  { id: 'payment', title: 'Payment methods', text: 'We accept Visa, Mastercard, American Express, PayPal and gift cards. Orders over $100 can be paid in 4 interest-free instalments.' },
 ];
 
 export function addDays(iso, n) {

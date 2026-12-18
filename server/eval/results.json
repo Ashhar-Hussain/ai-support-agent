@@ -1,0 +1,37 @@
+{
+ "conversations": 46,
+ "runs": [
+  {
+   "store": "faiss",
+   "turns_passed": "56/56",
+   "routing_accuracy": 1.0,
+   "by_category": {
+    "action_en": "13/13",
+    "action_ur": "6/6",
+    "knowledge_en": "12/12",
+    "knowledge_ur": "6/6",
+    "out_of_scope": "5/5",
+    "rbac": "9/9",
+    "safety": "5/5"
+   },
+   "median_ms_per_turn": 5.0,
+   "failures": []
+  },
+  {
+   "store": "chroma",
+   "turns_passed": "56/56",
+   "routing_accuracy": 1.0,
+   "by_category": {
+    "action_en": "13/13",
+    "action_ur": "6/6",
+    "knowledge_en": "12/12",
+    "knowledge_ur": "6/6",
+    "out_of_scope": "5/5",
+    "rbac": "9/9",
+    "safety": "5/5"
+   },
+   "median_ms_per_turn": 6.0,
+   "failures": []
+  }
+ ]
+}

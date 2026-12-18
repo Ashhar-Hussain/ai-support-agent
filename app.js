@@ -79,6 +79,7 @@ async function submit(text) {
     turn += 1;
     typing.remove();
     addMsg('bot', reply, steps.length ? `used ${steps.map(s => s.tool).join(', ')}` : '');
+    speak(reply);
     addSteps(text, steps, label);
     renderData();
   } catch (err) {
@@ -118,5 +119,43 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   $('pane-steps').hidden = t.dataset.tab !== 'steps';
   $('pane-data').hidden = t.dataset.tab !== 'data';
 }));
+// ---------- voice: speak a message, hear the replies ----------
+// Speech recognition is built into Chrome and Edge; speech output works in every modern browser.
+// The built-in planner understands English; Urdu speech needs your own LLM.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+function speak(text) {
+  if (!$('speakOut').checked || !('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = /[\u0600-\u06FF]/.test(text) ? 'ur-PK' : 'en-US';     // read Urdu script with an Urdu voice
+  const voice = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').toLowerCase().startsWith(u.lang.slice(0, 2)));
+  if (voice) u.voice = voice;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+function listen() {
+  if (!SR) return;
+  if (listening) { rec.stop(); return; }
+  rec = new SR();
+  rec.lang = $('voiceLang').value;
+  rec.interimResults = true;
+  rec.onstart = () => { listening = true; $('micBtn').classList.add('on'); $('micBtn').setAttribute('aria-pressed', 'true'); $('input').placeholder = 'Listening...'; };
+  rec.onresult = e => {
+    const text = [...e.results].map(r => r[0].transcript).join(' ').trim();
+    $('input').value = text;
+    if (e.results[e.results.length - 1].isFinal) { rec.stop(); submit(text); }
+  };
+  rec.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') addMsg('err', e.error === 'not-allowed' ? 'Microphone access is blocked. Allow it in the browser to talk to the assistant.' : `Voice input stopped (${e.error}).`); };
+  rec.onend = () => { listening = false; $('micBtn').classList.remove('on'); $('micBtn').setAttribute('aria-pressed', 'false'); $('input').placeholder = 'Ask about an order, stock, returns, bookings...'; };
+  rec.start();
+}
+if (!SR) { $('micBtn').disabled = true; $('micBtn').title = 'Voice input needs Chrome or Edge'; $('voiceNote').textContent = 'Voice input needs Chrome or Edge.'; }
+$('micBtn').addEventListener('click', listen);
+$('speakOut').addEventListener('change', () => { if (!$('speakOut').checked && 'speechSynthesis' in window) speechSynthesis.cancel(); });
+$('voiceLang').addEventListener('change', () => {
+  if ($('voiceLang').value === 'ur-PK' && document.querySelector('input[name="mode"]:checked').value === 'rule') $('voiceNote').textContent = 'Urdu needs your own LLM: the built-in planner understands English.';
+  else $('voiceNote').textContent = SR ? '' : 'Voice input needs Chrome or Edge.';
+});
+
 newSession();
 window.__agentDemo = { submit, get session() { return session; } };

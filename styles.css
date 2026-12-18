@@ -133,3 +133,13 @@ h1 { font-size: clamp(30px, 4.6vw, 50px); line-height: 1.08; }
   .toplinks a:not(.ghost) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* voice */
+.btn.mic { display: inline-flex; align-items: center; justify-content: center; padding: 10px 12px; color: var(--muted); }
+.btn.mic:hover { color: var(--text); }
+.btn.mic.on { color: #fff; background: rgba(248, 113, 113, 0.25); border-color: var(--red); animation: micpulse 1.2s ease-in-out infinite; }
+.btn.mic:disabled { cursor: not-allowed; }
+@keyframes micpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.45); } 50% { box-shadow: 0 0 0 7px rgba(248, 113, 113, 0); } }
+.mode.voice { padding-top: 0; align-items: center; }
+.mode.voice select { background: rgba(3, 12, 10, 0.7); color: var(--text); border: 1px solid var(--line-2); border-radius: 8px; padding: 3px 6px; font: 13px Inter, sans-serif; }
+@media (prefers-reduced-motion: reduce) { .btn.mic.on { animation: none; } }
