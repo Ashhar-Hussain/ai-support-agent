@@ -1,0 +1,33 @@
+{
+  "name": "support-agent-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Next.js and TypeScript front end for the AI support agent",
+  "license": "MIT",
+  "scripts": {
+    "sync-core": "node scripts/sync-core.mjs",
+    "predev": "npm run sync-core",
+    "dev": "next dev",
+    "prebuild": "npm run sync-core",
+    "build": "next build",
+    "pretypecheck": "npm run sync-core",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run sync-core",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

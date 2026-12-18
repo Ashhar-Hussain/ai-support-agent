@@ -44,3 +44,19 @@ jobs:
           curl -sf localhost:8000/chat -H 'content-type: application/json' \
             -d '{"session_id": "ci", "message": "What does express shipping cost?"}' | tee reply.json
           grep -q '\$15' reply.json
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

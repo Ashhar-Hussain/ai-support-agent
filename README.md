@@ -8,6 +8,8 @@ A customer-support agent that does the work, not just the talking. It looks up o
 
 **Live demo: [support-agent-tools.netlify.app](https://support-agent-tools.netlify.app)**. It runs free in your browser with the built-in planner, and the right-hand panel shows every tool call, its arguments and its result. You can type or speak, and have the replies read aloud. You can also plug in your own OpenAI-compatible model with the same tools.
 
+**Next.js version: [support-agent-next.netlify.app](https://support-agent-next.netlify.app)** ([`web/`](web/README.md)). The same agent core with a React and TypeScript front end, built as a static site.
+
 **Backend service: [`server/`](server/README.md)**. The same store as a Python service: a LangGraph multi-agent graph, hybrid RAG over FAISS, ChromaDB or a LlamaIndex index, function-calling tools with role-based access and an audit log, a check that removes made-up sentences, English and Urdu, FastAPI and Docker. It passes 56 of 56 evaluation turns with each of the three vector stores.
 
 ![AI support agent with tools](assets/cover.png)
@@ -82,6 +84,7 @@ src/store.js                     demo data for a made-up store (dates relative t
 bin/chat.mjs                     terminal chat
 tests/                           scenarios, tool tests, adapter tests, LLM evaluation
 server/                          the Python service: LangGraph, FAISS, ChromaDB or LlamaIndex, FastAPI, Docker
+web/                             the Next.js, React and TypeScript front end
 ```
 
 ## Notes

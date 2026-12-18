@@ -72,6 +72,7 @@ async function submit(text) {
   const typing = document.createElement('div');
   typing.className = 'typing'; typing.innerHTML = '<i></i><i></i><i></i>';
   $('messages').appendChild(typing); $('messages').scrollTop = $('messages').scrollHeight;
+  const before = session.messages.length;
   try {
     session.model = model();
     const label = session.model.label;
@@ -85,7 +86,7 @@ async function submit(text) {
   } catch (err) {
     typing.remove();
     addMsg('err', `${err.message}. Check the model settings, or switch back to the built-in planner.`);
-    session.messages.pop();
+    session.messages.length = before;   // leave the conversation as it was
   } finally {
     busy = false; $('sendBtn').disabled = false; $('input').focus();
   }
