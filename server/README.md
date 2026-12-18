@@ -1,6 +1,6 @@
 # Support agent service (Python, LangGraph)
 
-The same store as the browser demo, built as a backend service: a LangGraph multi-agent graph, hybrid RAG over FAISS, ChromaDB or a LlamaIndex index, tools with role-based access, a check that removes made-up sentences, and replies in English or Urdu. It runs offline by default. Set three environment variables to plug in any OpenAI-compatible model.
+The same store as the browser demo, built as a backend service: a LangGraph multi-agent graph, hybrid RAG over FAISS, ChromaDB or a LlamaIndex index, tools with role-based access, a check that removes made-up sentences, and replies in English or Urdu. Data lives in SQLite or PostgreSQL, and customers can also phone in through Twilio. It runs offline by default. Set three environment variables to plug in any OpenAI-compatible model.
 
 ```mermaid
 graph TD
@@ -41,6 +41,19 @@ graph TD
 
 **Memory.** A LangGraph checkpointer keyed by `session_id` keeps the open request, the pending action and the language between turns.
 
+**Database.** Orders, returns, refunds, tickets and the audit log live in SQLite in memory by default, or in PostgreSQL when `DATABASE_URL` is a `postgresql://` URL. Each service instance works in its own PostgreSQL schema. CI runs every test and the evaluation on both databases.
+
+## Phone calls (Twilio)
+
+Callers speak; Twilio turns the speech into text and posts it to `/voice/reply`; the agent answers; and the reply goes back as TwiML for Twilio to read aloud. The same rules apply as in chat: a return or refund still needs the caller's yes.
+
+- Point a Twilio number's "A call comes in" webhook at `POST {PUBLIC_BASE_URL}/voice/incoming`.
+- Every request must carry a valid `X-Twilio-Signature` for `TWILIO_AUTH_TOKEN`. Forged or unsigned requests get 403, and without a token the phone line answers 503, so it is closed unless it is set up on purpose.
+- Spoken order numbers and emails are written out before the agent sees them ("S L 1 0 4 8 2" becomes SL-10482, "maya dot chen at example dot com" becomes maya.chen@example.com), and citation marks are dropped from what is read aloud.
+- Asking for a person ends the automated call with a message that a person will follow up.
+
+`tests/test_voice.py` sends signed Twilio-style requests and checks the TwiML: greeting, an order lookup, a return that waits for "yes", a handoff, silence, and forged requests.
+
 ## Results
 
 [`eval/cases.json`](eval/cases.json) has 46 conversations (56 turns). Each turn is checked for the route, the tool calls and their outcomes, and what the reply must say. [`eval/results.json`](eval/results.json) has the full output.
@@ -56,7 +69,7 @@ graph TD
 | Prompt injection and handoff | 5 / 5 | 5 / 5 | 5 / 5 |
 | **All turns** | **56 / 56** | **56 / 56** | **56 / 56** |
 
-Routing was right on every turn. The median turn takes about 5 ms on a CPU without an LLM. `pytest` runs 52 more tests, and each retrieval test runs on all three stores.
+Routing was right on every turn. The median turn takes about 5 ms on a CPU without an LLM. `pytest` runs 60 more tests, and each retrieval test runs on all three stores. CI runs the tests and the evaluation twice: on SQLite and on PostgreSQL 16.
 
 These cases were written while the service was built. They show the behaviour works as designed; they are not a blind benchmark. With an LLM connected, routing, answers and tool choice handle freer wording, and the same guardrails still apply because they live in the tool code.
 
@@ -65,7 +78,8 @@ These cases were written while the service was built. They show the behaviour wo
 ```bash
 cd server
 pip install -r requirements-dev.txt
-pytest -q                                  # 52 tests, no network
+pytest -q                                  # 60 tests, no network
+DATABASE_URL=postgresql://user:pass@localhost/db pytest -q   # the same tests on PostgreSQL
 python -m eval.run_eval                    # scores all three stores, writes eval/results.json
 uvicorn agent_service.api:app --port 8000
 ```
@@ -91,6 +105,8 @@ docker run -p 8000:8000 -e STAFF_API_KEY=... -e MANAGER_API_KEY=... support-agen
 | Variable | Default | What it sets |
 |---|---|---|
 | `VECTOR_STORE` | `faiss` | `faiss`, `chroma` or `llamaindex` |
+| `DATABASE_URL` | not set | A `postgresql://` URL to keep data in PostgreSQL. Not set: SQLite in memory |
+| `TWILIO_AUTH_TOKEN`, `PUBLIC_BASE_URL` | not set | Turn on phone calls: the token checks Twilio's signatures, and the base URL is the public address Twilio calls |
 | `EMBEDDINGS` | `hashing` | `hashing`: character n-grams, offline, any script. Or `fastembed:<model>` for a neural model, for example `fastembed:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (not used for the results above) |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | not set | Any OpenAI-compatible API: OpenAI, Groq, OpenRouter, or a local Ollama or vLLM server. Not set: rule-based routing and answers quoted from the articles |
 | `STAFF_API_KEY`, `MANAGER_API_KEY` | not set | Keys for the staff and manager roles. No key or another key: customer |
@@ -102,11 +118,13 @@ agent_service/graph.py       the LangGraph graph: supervisor, agents, grounding 
 agent_service/retrieval.py   embedders, FAISS, ChromaDB and LlamaIndex stores, BM25, rank fusion, thesaurus
 agent_service/grounding.py   the check that removes unsupported sentences
 agent_service/tools.py       tool schemas, tool code, confirmation rule, audit log
+agent_service/db.py          SQLite or PostgreSQL, with rows read by position or by name
+agent_service/voice.py       Twilio phone calls: signed webhooks in, TwiML out
 agent_service/rbac.py        roles and limits
 agent_service/lang.py        language detection, yes and no, reply templates in English and Urdu
 agent_service/llm.py         OpenAI-compatible client and a scripted model for tests
 agent_service/data.py        help articles in two languages, products, demo orders in SQLite
-agent_service/api.py         FastAPI: /health, /chat, /graph
+agent_service/api.py         FastAPI: /health, /chat, /graph, /voice
 eval/                        conversation cases and the scoring script
 tests/                       pytest suite
 ```

@@ -1,3 +1,4 @@
+import os
 from datetime import date
 
 from agent_service.data import create_db
@@ -8,7 +9,7 @@ TODAY = date(2026, 12, 18)
 
 
 def tools():
-    return Tools(create_db(TODAY), TODAY)
+    return Tools(create_db(TODAY, os.getenv("DATABASE_URL")), TODAY)
 
 
 def test_role_matrix():

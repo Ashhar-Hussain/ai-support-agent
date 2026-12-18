@@ -2,8 +2,9 @@
 and a small SQLite database for orders, returns, refunds, tickets and the audit log."""
 from __future__ import annotations
 
-import sqlite3
 from datetime import date, timedelta
+
+from .db import Database
 
 STORE_NAME = "Summit Lark Outfitters"
 RETURN_DAYS = 30
@@ -48,21 +49,21 @@ PRODUCTS = {
 SCHEMA = """
 CREATE TABLE orders (id TEXT PRIMARY KEY, email TEXT, name TEXT, placed TEXT, status TEXT,
                      carrier TEXT, tracking TEXT, eta TEXT, delivered TEXT);
-CREATE TABLE items (order_id TEXT, sku TEXT, name TEXT, size TEXT, qty INTEGER, price REAL, final_sale INTEGER);
-CREATE TABLE returns (id TEXT PRIMARY KEY, order_id TEXT, item TEXT, reason TEXT, refund REAL, created TEXT);
-CREATE TABLE refunds (id TEXT PRIMARY KEY, order_id TEXT, amount REAL, role TEXT, created TEXT);
+CREATE TABLE items (order_id TEXT, sku TEXT, name TEXT, size TEXT, qty INTEGER, price DOUBLE PRECISION, final_sale INTEGER);
+CREATE TABLE returns (id TEXT PRIMARY KEY, order_id TEXT, item TEXT, reason TEXT, refund DOUBLE PRECISION, created TEXT);
+CREATE TABLE refunds (id TEXT PRIMARY KEY, order_id TEXT, amount DOUBLE PRECISION, role TEXT, created TEXT);
 CREATE TABLE tickets (id TEXT PRIMARY KEY, topic TEXT, details TEXT, email TEXT, order_id TEXT, created TEXT);
 CREATE TABLE audit (ts TEXT, role TEXT, tool TEXT, args TEXT, allowed INTEGER, reason TEXT);
 """
 
 
-def create_db(today: date | None = None) -> sqlite3.Connection:
-    """A fresh in-memory database; dates are relative to today, as in the browser demo."""
+def create_db(today: date | None = None, url: str | None = None) -> Database:
+    """A fresh database with the demo data: SQLite in memory, or PostgreSQL when url is a postgresql:// URL.
+    Dates are relative to today, as in the browser demo."""
     today = today or date.today()
     d = lambda n: (today + timedelta(days=n)).isoformat()  # noqa: E731
-    db = sqlite3.connect(":memory:", check_same_thread=False)
-    db.row_factory = sqlite3.Row
-    db.executescript(SCHEMA)
+    db = Database(url)
+    db.script(SCHEMA)
     orders = [
         ("SL-10482", "maya.chen@example.com", "Maya Chen", d(-5), "shipped", "UPS", "1Z84A9X60312345678", d(2), None, [("RJ-100", "L", 1, 129)]),
         ("SL-10477", "omar.farooq@example.com", "Omar Farooq", d(-17), "delivered", None, None, None, d(-12), [("HB-200", "10", 1, 159)]),

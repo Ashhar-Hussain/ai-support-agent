@@ -1,5 +1,5 @@
 """FastAPI service. The caller's role comes from the X-API-Key header (STAFF_API_KEY or MANAGER_API_KEY);
-without a key the caller is a customer."""
+without a key the caller is a customer. Phone calls come in through Twilio at /voice (see voice.py)."""
 from __future__ import annotations
 
 import os
@@ -10,9 +10,11 @@ from pydantic import BaseModel, Field
 
 from .graph import SupportAgent
 from .rbac import role_from_key
+from .voice import build_router
 
 app = FastAPI(title="Summit Lark support agent (LangGraph)", version="0.1.0")
 agent = SupportAgent(store=os.getenv("VECTOR_STORE", "faiss"))
+app.include_router(build_router(agent))
 
 
 class ChatIn(BaseModel):
@@ -23,7 +25,8 @@ class ChatIn(BaseModel):
 @app.get("/health")
 def health():
     return {"ok": True, "vector_store": agent.retriever.store.name, "embedder": agent.retriever.embedder.name,
-            "llm": getattr(agent.llm, "label", None) or "built-in rules"}
+            "database": agent.db.kind, "llm": getattr(agent.llm, "label", None) or "built-in rules",
+            "phone": bool(os.getenv("TWILIO_AUTH_TOKEN"))}
 
 
 @app.post("/chat")

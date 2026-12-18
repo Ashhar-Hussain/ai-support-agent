@@ -14,6 +14,8 @@ Conversation memory (pending action, order number, email) is kept per session by
 """
 from __future__ import annotations
 
+import os
+
 import re
 import time
 from datetime import date
@@ -76,9 +78,10 @@ def _items_text(items, lang):
 
 
 class SupportAgent:
-    def __init__(self, store: str | None = None, llm=None, today: date | None = None, use_env_llm: bool = True):
+    def __init__(self, store: str | None = None, llm=None, today: date | None = None, use_env_llm: bool = True,
+                 database_url: str | None = None):
         self.today = today or date.today()
-        self.db = create_db(self.today)
+        self.db = create_db(self.today, database_url if database_url is not None else os.getenv("DATABASE_URL"))
         self.tools = Tools(self.db, self.today)
         self.retriever = Retriever(store=store)
         self.llm = llm if llm is not None else (from_env() if use_env_llm else None)
