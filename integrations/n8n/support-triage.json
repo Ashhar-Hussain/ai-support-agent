@@ -1,0 +1,136 @@
+{
+  "id": "SupportTriage001",
+  "name": "Support message triage",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support-message",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "caad3afd-5253-4650-8a20-8ed7d6f21f2f",
+      "name": "Incoming message",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "f6a5ddbe-7a35-4daf-9cf0-1a71d3029b55"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turn an incoming support message (email, form or chat) into a request for the agent.\nconst AGENT_URL = 'http://localhost:8000'; // where the support agent service runs\n\nreturn $input.all().map((item) => {\n  const b = item.json.body ?? {};\n  const message = [b.subject, b.text].filter(Boolean).join('\\n').trim().slice(0, 1000);\n  return {\n    json: {\n      agentUrl: AGENT_URL,\n      session_id: String(b.from || 'n8n').toLowerCase().slice(0, 64),\n      message: message || '(empty message)',\n      from: b.from ?? null,\n    },\n  };\n});"
+      },
+      "id": "d62147fb-c25f-4513-aea2-84a080c3eb2c",
+      "name": "Prepare request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.agentUrl }}/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ session_id: $json.session_id, message: $json.message }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "2145bc3f-c634-4960-ad55-b8800203899a",
+      "name": "Ask the support agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decide what happens next: reply automatically, or put the message in front of a person.\nconst incoming = $('Prepare request').first().json;\n\nreturn $input.all().map((item) => {\n  const r = item.json;\n  const steps = r.steps ?? [];\n  const ticket = steps.find((s) => s.tool === 'create_ticket' && s.result?.ok);\n  const needsPerson = r.route === 'handoff' || Boolean(ticket);\n  return {\n    json: {\n      to: incoming.from,\n      reply: r.reply,\n      route: r.route,\n      tools: steps.map((s) => s.tool),\n      needs_person: needsPerson,\n      ticket_id: ticket?.result?.ticket_id ?? null,\n    },\n  };\n});"
+      },
+      "id": "ea18ae06-46fb-4c6a-87dc-ecb98475fdf0",
+      "name": "Reply or hand to a person",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      },
+      "id": "716dd978-e390-4964-b775-9ab8f9f8ab99",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Incoming message": {
+      "main": [
+        [
+          {
+            "node": "Prepare request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare request": {
+      "main": [
+        [
+          {
+            "node": "Ask the support agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask the support agent": {
+      "main": [
+        [
+          {
+            "node": "Reply or hand to a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply or hand to a person": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "versionId": "9e5b8bcc-bbcf-4998-afbf-6cc119348414",
+  "tags": []
+}

@@ -85,6 +85,7 @@ bin/chat.mjs                     terminal chat
 tests/                           scenarios, tool tests, adapter tests, LLM evaluation
 server/                          the Python service: LangGraph, FAISS, ChromaDB or LlamaIndex, FastAPI, Docker
 web/                             the Next.js, React and TypeScript front end
+integrations/n8n/                an n8n workflow that sends incoming messages through the agent
 ```
 
 ## Notes

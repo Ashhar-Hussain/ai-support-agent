@@ -63,6 +63,8 @@ jobs:
           curl -sf localhost:8000/chat -H 'content-type: application/json' \
             -d '{"session_id": "ci", "message": "What does express shipping cost?"}' | tee reply.json
           grep -q '\$15' reply.json
+      - name: Run the n8n workflow against the service
+        run: integrations/n8n/test-workflow.sh
   web:
     runs-on: ubuntu-latest
     defaults:
