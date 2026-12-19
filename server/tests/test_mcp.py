@@ -21,11 +21,11 @@ async def decline(context, params):
     return ElicitResult(action="decline")
 
 
-def call(agent, role, tool, args, elicit=None, mode="auto", raw=False):
+def call(agent, role, tool, args, elicit=None, mode="auto"):
     async def go():
         async with Client(build_server(agent, role=role), elicitation_callback=elicit, mode=mode) as c:
             res = await c.call_tool(tool, args)
-            return res if raw else res.structured_content
+            return res.structured_content
     return anyio.run(go)
 
 
@@ -74,8 +74,14 @@ def test_return_runs_only_after_the_person_confirms(shop, mode):
 
 def test_without_a_way_to_ask_nothing_changes(shop):
     args = {"topic": "Broken zip", "details": "Zip broke on day 2", "email": "lena.ortiz@example.com"}
-    with pytest.raises(Exception, match="elicitation"):
-        call(shop, "customer", "create_ticket", args, raw=True)
+    async def go():
+        async with Client(build_server(shop, role="customer")) as c:        # declares no way to ask the person
+            try:
+                res = await c.call_tool("create_ticket", args)
+            except Exception as e:                                          # raised inside the session, not as a group
+                return str(e)
+            return res.content[0].text if res.is_error else "ran"
+    assert "elicitation" in anyio.run(go)
     assert shop.db.execute("SELECT COUNT(*) FROM tickets").fetchone()[0] == 0
 
 
