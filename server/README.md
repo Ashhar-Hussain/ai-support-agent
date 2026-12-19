@@ -43,6 +43,21 @@ graph TD
 
 **Database.** Orders, returns, refunds, tickets and the audit log live in SQLite in memory by default, or in PostgreSQL when `DATABASE_URL` is a `postgresql://` URL. Each service instance works in its own PostgreSQL schema. CI runs every test and the evaluation on both databases.
 
+## MCP server
+
+The same help search and tools are an MCP server, so Claude Desktop, an IDE or another agent can use them: `search_help`, `get_order`, `start_return`, `create_ticket`, `issue_refund`, `list_orders` and `handoff_to_human`.
+
+```bash
+python -m agent_service.mcp_server              # stdio, for desktop clients
+python -m agent_service.mcp_server --http 8001  # Streamable HTTP at http://127.0.0.1:8001/mcp
+```
+
+- The role comes from `MCP_API_KEY` on the server (matched like the chat API's `X-API-Key`), never from a tool argument, so a model cannot give itself staff or manager rights. Every call goes through the same role checks, refund limit and audit log as the chat API.
+- Returns, tickets and refunds show the person a summary through an MCP elicitation and run only after the person accepts it. The summary is rebuilt from the arguments on every round, never taken from the client. Clients on the 2026-07-28 protocol answer it in an input-required round trip; older clients get a mid-call request. A client that cannot ask the person gets an error, and nothing changes.
+- Read-only tools carry `readOnlyHint`, so clients can call them without asking.
+
+`tests/test_mcp.py` connects a real MCP client in-process and checks the tool list, cited answers and "I don't know", the email rule, confirmation on both protocol versions, a decline, a client that cannot ask, refusals that never ask, and the role and refund limits.
+
 ## Phone calls (Twilio)
 
 Callers speak; Twilio turns the speech into text and posts it to `/voice/reply`; the agent answers; and the reply goes back as TwiML for Twilio to read aloud. The same rules apply as in chat: a return or refund still needs the caller's yes.
@@ -69,7 +84,7 @@ Callers speak; Twilio turns the speech into text and posts it to `/voice/reply`;
 | Prompt injection and handoff | 5 / 5 | 5 / 5 | 5 / 5 |
 | **All turns** | **56 / 56** | **56 / 56** | **56 / 56** |
 
-Routing was right on every turn. The median turn takes about 5 ms on a CPU without an LLM. `pytest` runs 60 more tests, and each retrieval test runs on all three stores. CI runs the tests and the evaluation twice: on SQLite and on PostgreSQL 16.
+Routing was right on every turn. The median turn takes about 5 ms on a CPU without an LLM. `pytest` runs 69 more tests, including 9 for the MCP server, and each retrieval test runs on all three stores. CI runs the tests and the evaluation twice: on SQLite and on PostgreSQL 16.
 
 These cases were written while the service was built. They show the behaviour works as designed; they are not a blind benchmark. With an LLM connected, routing, answers and tool choice handle freer wording, and the same guardrails still apply because they live in the tool code.
 
@@ -78,7 +93,7 @@ These cases were written while the service was built. They show the behaviour wo
 ```bash
 cd server
 pip install -r requirements-dev.txt
-pytest -q                                  # 60 tests, no network
+pytest -q                                  # 69 tests, no network
 DATABASE_URL=postgresql://user:pass@localhost/db pytest -q   # the same tests on PostgreSQL
 python -m eval.run_eval                    # scores all three stores, writes eval/results.json
 uvicorn agent_service.api:app --port 8000
@@ -110,6 +125,7 @@ docker run -p 8000:8000 -e STAFF_API_KEY=... -e MANAGER_API_KEY=... support-agen
 | `EMBEDDINGS` | `hashing` | `hashing`: character n-grams, offline, any script. Or `fastembed:<model>` for a neural model, for example `fastembed:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (not used for the results above) |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | not set | Any OpenAI-compatible API: OpenAI, Groq, OpenRouter, or a local Ollama or vLLM server. Not set: rule-based routing and answers quoted from the articles |
 | `STAFF_API_KEY`, `MANAGER_API_KEY` | not set | Keys for the staff and manager roles. No key or another key: customer |
+| `MCP_API_KEY` | not set | The MCP server's role: the staff or manager key, or nothing for customer |
 
 ## Layout
 
@@ -120,6 +136,7 @@ agent_service/grounding.py   the check that removes unsupported sentences
 agent_service/tools.py       tool schemas, tool code, confirmation rule, audit log
 agent_service/db.py          SQLite or PostgreSQL, with rows read by position or by name
 agent_service/voice.py       Twilio phone calls: signed webhooks in, TwiML out
+agent_service/mcp_server.py  MCP server: help search and tools, with confirmation by elicitation
 agent_service/rbac.py        roles and limits
 agent_service/lang.py        language detection, yes and no, reply templates in English and Urdu
 agent_service/llm.py         OpenAI-compatible client and a scripted model for tests

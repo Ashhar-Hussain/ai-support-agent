@@ -10,7 +10,7 @@ A customer-support agent that does the work, not just the talking. It looks up o
 
 **Next.js version: [support-agent-next.netlify.app](https://support-agent-next.netlify.app)** ([`web/`](web/README.md)). The same agent core with a React and TypeScript front end, built as a static site.
 
-**Backend service: [`server/`](server/README.md)**. The same store as a Python service: a LangGraph multi-agent graph, hybrid RAG over FAISS, ChromaDB or a LlamaIndex index, function-calling tools with role-based access and an audit log, a check that removes made-up sentences, English and Urdu, SQLite or PostgreSQL, phone calls through Twilio, FastAPI and Docker. It passes 56 of 56 evaluation turns with each of the three vector stores.
+**Backend service: [`server/`](server/README.md)**. The same store as a Python service: a LangGraph multi-agent graph, hybrid RAG over FAISS, ChromaDB or a LlamaIndex index, function-calling tools with role-based access and an audit log, a check that removes made-up sentences, English and Urdu, SQLite or PostgreSQL, phone calls through Twilio, an MCP server for Claude Desktop and other agents, FastAPI and Docker. It passes 56 of 56 evaluation turns with each of the three vector stores.
 
 ![AI support agent with tools](assets/cover.png)
 
