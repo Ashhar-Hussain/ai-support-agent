@@ -58,6 +58,23 @@ python -m agent_service.mcp_server --http 8001  # Streamable HTTP at http://127.
 
 `tests/test_mcp.py` connects a real MCP client in-process and checks the tool list, cited answers and "I don't know", the email rule, confirmation on both protocol versions, a decline, a client that cannot ask, refusals that never ask, and the role and refund limits.
 
+## Provenance and audit checks
+
+Every audit entry stores the hash of the entry before it, so an entry that is changed, deleted or put out of order breaks the chain. `agent_service/provenance.py` exports the log as a W3C PROV-O graph (RDF) and checks it with SHACL rules in `agent_service/shapes.ttl`:
+
+- every tool call has a time, a tool, an outcome, one role and a chained SHA-256 hash;
+- every return, ticket or refund that was carried out is linked to the summary shown first and to the person's confirmation;
+- no staff refund above the 200 USD limit was allowed;
+- no email address appears in the record: arguments are kept only as a digest, plus the refund amount.
+
+The rules follow two ideas of the EU AI Act, automatic record-keeping (Article 12) and human oversight (Article 14). They are an engineering check, not a legal assessment.
+
+```bash
+python -m agent_service.provenance      # demo session -> eval/audit_provenance_demo.ttl and the check result
+```
+
+`tests/test_provenance.py` exports a real session and checks that it passes, then shows that each rule catches its problem: a changed or deleted entry, an action without a recorded confirmation, an allowed staff refund over the limit, and an email address in the record.
+
 ## Phone calls (Twilio)
 
 Callers speak; Twilio turns the speech into text and posts it to `/voice/reply`; the agent answers; and the reply goes back as TwiML for Twilio to read aloud. The same rules apply as in chat: a return or refund still needs the caller's yes.
@@ -84,7 +101,7 @@ Callers speak; Twilio turns the speech into text and posts it to `/voice/reply`;
 | Prompt injection and handoff | 5 / 5 | 5 / 5 | 5 / 5 |
 | **All turns** | **56 / 56** | **56 / 56** | **56 / 56** |
 
-Routing was right on every turn. The median turn takes about 5 ms on a CPU without an LLM. `pytest` runs 69 more tests, including 9 for the MCP server, and each retrieval test runs on all three stores. CI runs the tests and the evaluation twice: on SQLite and on PostgreSQL 16.
+Routing was right on every turn. The median turn takes about 5 ms on a CPU without an LLM. `pytest` runs 76 more tests, including 9 for the MCP server and 7 for the provenance checks, and each retrieval test runs on all three stores. CI runs the tests and the evaluation twice: on SQLite and on PostgreSQL 16.
 
 These cases were written while the service was built. They show the behaviour works as designed; they are not a blind benchmark. With an LLM connected, routing, answers and tool choice handle freer wording, and the same guardrails still apply because they live in the tool code.
 
@@ -93,7 +110,7 @@ These cases were written while the service was built. They show the behaviour wo
 ```bash
 cd server
 pip install -r requirements-dev.txt
-pytest -q                                  # 69 tests, no network
+pytest -q                                  # 76 tests, no network
 DATABASE_URL=postgresql://user:pass@localhost/db pytest -q   # the same tests on PostgreSQL
 python -m eval.run_eval                    # scores all three stores, writes eval/results.json
 uvicorn agent_service.api:app --port 8000
@@ -137,6 +154,7 @@ agent_service/tools.py       tool schemas, tool code, confirmation rule, audit l
 agent_service/db.py          SQLite or PostgreSQL, with rows read by position or by name
 agent_service/voice.py       Twilio phone calls: signed webhooks in, TwiML out
 agent_service/mcp_server.py  MCP server: help search and tools, with confirmation by elicitation
+agent_service/provenance.py  audit log as PROV-O, hash chain check, SHACL rules (shapes.ttl)
 agent_service/rbac.py        roles and limits
 agent_service/lang.py        language detection, yes and no, reply templates in English and Urdu
 agent_service/llm.py         OpenAI-compatible client and a scripted model for tests

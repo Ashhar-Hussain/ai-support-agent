@@ -1,12 +1,14 @@
 """Tools with JSON schemas (for LLM function calling) and their implementations on SQLite.
 
 Guardrails live here, so they hold whichever planner is in charge:
-- every call passes role-based access control and is written to the audit log;
+- every call passes role-based access control and is written to the audit log, where each entry
+  carries the hash of the one before it, so a changed or deleted entry breaks the chain;
 - customers see an order only with the matching email, and a wrong pair gets the same "no match";
 - returns, refunds and tickets need a summary first and the customer's "yes" in the same conversation.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from datetime import date, datetime
@@ -30,6 +32,14 @@ TOOL_SPECS = [
 ]
 
 EMAIL = re.compile(r"^[\w.+-]+@[\w-]+(\.[\w-]+)+$")
+GENESIS = "0" * 64
+
+
+def entry_hash(ts, role, tool, args, allowed, reason, confirmed, prev_hash) -> str:
+    """SHA-256 of one audit entry together with the hash of the entry before it."""
+    body = json.dumps([ts, role, tool, args, int(allowed), reason, int(confirmed), prev_hash],
+                      separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
 class Tools:
@@ -37,14 +47,21 @@ class Tools:
         self.db = db
         self.today = today or date.today()
         self.counter = 4100
+        self.last_hash = GENESIS
 
     def _id(self, prefix: str) -> str:
         self.counter += 1
         return f"{prefix}-{self.counter}"
 
-    def _audit(self, role, tool, args, allowed, reason):
-        self.db.execute("INSERT INTO audit VALUES (?,?,?,?,?,?)", (datetime.now().isoformat(timespec="seconds"), role, tool, json.dumps(args, default=str), int(allowed), reason))
+    def _audit(self, role, tool, args, allowed, reason, confirmed=False):
+        """Write one audit entry. `confirmed` marks an action the person approved in this conversation."""
+        ts = datetime.now().isoformat(timespec="seconds")
+        args_json = json.dumps(args, default=str, sort_keys=True)
+        h = entry_hash(ts, role, tool, args_json, allowed, reason, confirmed, self.last_hash)
+        self.db.execute("INSERT INTO audit VALUES (?,?,?,?,?,?,?,?,?)",
+                        (ts, role, tool, args_json, int(allowed), reason, int(confirmed), self.last_hash, h))
         self.db.commit()
+        self.last_hash = h
 
     def _order(self, order_id: str):
         row = self.db.execute("SELECT * FROM orders WHERE id = ?", (str(order_id).upper(),)).fetchone()
@@ -62,19 +79,21 @@ class Tools:
         fn = getattr(self, name, None)
         if fn is None:
             return {"error": "unknown_tool"}
+        confirmed = False
         if args.get("confirmed"):
             pending = memory.get("pending")
             same = pending and pending["tool"] == name and {k: v for k, v in pending["args"].items() if k != "confirmed"} == {k: v for k, v in args.items() if k != "confirmed"}
             if not (same and user_said_yes):
                 self._audit(role, name, args, False, "not_confirmed")
                 return {"error": "not_confirmed"}
+            confirmed = True
         result = fn(role=role, **{k: v for k, v in args.items() if k != "confirmed"}, confirmed=bool(args.get("confirmed"))) \
             if name in ("start_return", "create_ticket", "issue_refund") else fn(role=role, **args)
         if result.get("needs_confirmation"):
             memory["pending"] = {"tool": name, "args": {k: v for k, v in args.items() if k != "confirmed"}}
         elif args.get("confirmed"):
             memory.pop("pending", None)
-        self._audit(role, name, args, "error" not in result, result.get("error", "ok"))
+        self._audit(role, name, args, "error" not in result, result.get("error", "ok"), confirmed)
         return result
 
     # ----- tools -----

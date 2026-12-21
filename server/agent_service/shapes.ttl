@@ -1,0 +1,75 @@
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix ex:   <https://github.com/Ashhar-Hussain/ai-support-agent/ns#> .
+
+# Checks for the audit log exported by provenance.py.
+# Written with two ideas of the EU AI Act in mind: automatic record-keeping (Art. 12) and
+# human oversight (Art. 14). An engineering check, not a legal assessment.
+
+ex: sh:declare [ sh:prefix "ex" ; sh:namespace "https://github.com/Ashhar-Hussain/ai-support-agent/ns#"^^xsd:anyURI ] ,
+               [ sh:prefix "prov" ; sh:namespace "http://www.w3.org/ns/prov#"^^xsd:anyURI ] .
+
+# 1. Record-keeping: every tool call has a time, a tool, an outcome, a role and a chained hash.
+ex:ToolCallShape a sh:NodeShape ;
+    sh:targetClass ex:ToolCall ;
+    sh:property [ sh:path prov:startedAtTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ;
+                  sh:message "Each tool call needs exactly one start time." ] ;
+    sh:property [ sh:path ex:tool ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                  sh:message "Each tool call names exactly one tool." ] ;
+    sh:property [ sh:path ex:allowed ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                  sh:message "Each tool call records whether it was allowed." ] ;
+    sh:property [ sh:path ex:outcome ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:message "Each tool call records its outcome or the reason it was refused." ] ;
+    sh:property [ sh:path prov:wasAssociatedWith ; sh:qualifiedValueShape [ sh:class ex:Role ] ;
+                  sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ;
+                  sh:message "Each tool call is linked to exactly one role." ] ;
+    sh:property [ sh:path ex:entryHash ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{64}$" ;
+                  sh:message "Each tool call carries a SHA-256 entry hash." ] ;
+    sh:property [ sh:path ex:previousEntryHash ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{64}$" ;
+                  sh:message "Each tool call carries the hash of the entry before it." ] .
+
+# 2. Human oversight: a return, ticket or refund that was carried out must follow a summary shown
+#    to the person and the person's confirmation.
+ex:ConsequentialActionShape a sh:NodeShape ;
+    sh:targetClass ex:ConsequentialAction ;
+    sh:property [ sh:path prov:wasInformedBy ; sh:qualifiedValueShape [ sh:class ex:HumanConfirmation ] ;
+                  sh:qualifiedMinCount 1 ;
+                  sh:message "A consequential action needs a recorded human confirmation." ] ;
+    sh:property [ sh:path prov:wasInformedBy ; sh:qualifiedValueShape [ sh:class ex:SummaryShown ] ;
+                  sh:qualifiedMinCount 1 ;
+                  sh:message "A consequential action needs the summary that was shown before it." ] .
+
+ex:HumanConfirmationShape a sh:NodeShape ;
+    sh:targetClass ex:HumanConfirmation ;
+    sh:property [ sh:path prov:wasAssociatedWith ; sh:class prov:Person ; sh:minCount 1 ;
+                  sh:message "A confirmation must come from a person." ] .
+
+# 3. Policy: no staff refund above the 200 USD limit may be allowed.
+ex:RefundLimitShape a sh:NodeShape ;
+    sh:targetClass ex:ToolCall ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "A staff refund above the 200 USD limit was allowed." ;
+        sh:prefixes ex: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this ex:tool "issue_refund" ; ex:allowed true ; ex:amount ?amount ;
+                      prov:wasAssociatedWith ?role .
+                ?role a ex:Role ; <http://www.w3.org/2000/01/rdf-schema#label> "staff" .
+                FILTER (?amount > 200)
+            }""" ;
+    ] .
+
+# 4. Privacy by design: the record holds no email addresses.
+ex:NoEmailShape a sh:NodeShape ;
+    sh:targetClass ex:ToolCall ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "An email address appears in the audit record." ;
+        sh:select """
+            SELECT $this ?value WHERE {
+                $this ?p ?value .
+                FILTER (isLiteral(?value) && REGEX(STR(?value), "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\\\.[A-Za-z]{2,}"))
+            }""" ;
+    ] .

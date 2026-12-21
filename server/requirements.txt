@@ -11,3 +11,5 @@ numpy>=1.26
 psycopg[binary]>=3.2
 twilio>=9.0
 python-multipart>=0.0.9
+rdflib>=7.0
+pyshacl>=0.26

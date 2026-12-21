@@ -1,0 +1,87 @@
+@prefix ex: <https://github.com/Ashhar-Hussain/ai-support-agent/ns#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/call/2> a prov:Activity,
+        ex:ConsequentialAction,
+        ex:ToolCall ;
+    prov:startedAtTime "2026-12-21T15:14:46"^^xsd:dateTime ;
+    prov:wasAssociatedWith <https://github.com/Ashhar-Hussain/ai-support-agent/audit/agent>,
+        <https://github.com/Ashhar-Hussain/ai-support-agent/audit/role/customer> ;
+    prov:wasInformedBy <https://github.com/Ashhar-Hussain/ai-support-agent/audit/call/1>,
+        <https://github.com/Ashhar-Hussain/ai-support-agent/audit/confirmation/2> ;
+    ex:allowed true ;
+    ex:argumentsDigest "0b8da3b93c69ab38e0da318849c2ee84c7fc23f8eb7b86eed20ece9baba7d4f1" ;
+    ex:entryHash "856e537795e3cf6b87102dc195ff065cb95dc7d03e12b9076385f93a2de49099" ;
+    ex:outcome "ok" ;
+    ex:previousEntryHash "e884b8ee9ccd4f3de251fa82615f25ea6f4389c4ff7435977eda3191ab7f116d" ;
+    ex:tool "start_return" .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/call/3> a prov:Activity,
+        ex:ToolCall ;
+    prov:startedAtTime "2026-12-21T15:14:46"^^xsd:dateTime ;
+    prov:wasAssociatedWith <https://github.com/Ashhar-Hussain/ai-support-agent/audit/agent>,
+        <https://github.com/Ashhar-Hussain/ai-support-agent/audit/role/staff> ;
+    ex:allowed false ;
+    ex:amount 350.0 ;
+    ex:argumentsDigest "a9a551fae1449576d2bd365c17a59cc3d2a3a15b55c510ea28f63112621e2822" ;
+    ex:entryHash "4b55300f5f677e0bf64a8c7ac78ccbf4a5113963cdb376b3f024ae5a872796f2" ;
+    ex:outcome "limit" ;
+    ex:previousEntryHash "856e537795e3cf6b87102dc195ff065cb95dc7d03e12b9076385f93a2de49099" ;
+    ex:tool "issue_refund" .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/call/4> a prov:Activity,
+        ex:ToolCall ;
+    prov:startedAtTime "2026-12-21T15:14:46"^^xsd:dateTime ;
+    prov:wasAssociatedWith <https://github.com/Ashhar-Hussain/ai-support-agent/audit/agent>,
+        <https://github.com/Ashhar-Hussain/ai-support-agent/audit/role/manager> ;
+    ex:allowed true ;
+    ex:argumentsDigest "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a" ;
+    ex:entryHash "f2e26ea298923004db6991383acdd1670f8c516f4909bbf982f437a273299e7a" ;
+    ex:outcome "ok" ;
+    ex:previousEntryHash "4b55300f5f677e0bf64a8c7ac78ccbf4a5113963cdb376b3f024ae5a872796f2" ;
+    ex:tool "list_orders" .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/log> a prov:Entity,
+        ex:AuditLog ;
+    prov:wasGeneratedBy [ a prov:Activity ;
+            prov:endedAtTime "2026-12-21T10:14:46+00:00"^^xsd:dateTime ] ;
+    ex:entries 4 ;
+    ex:headHash "f2e26ea298923004db6991383acdd1670f8c516f4909bbf982f437a273299e7a" .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/call/1> a prov:Activity,
+        ex:SummaryShown,
+        ex:ToolCall ;
+    prov:startedAtTime "2026-12-21T15:14:46"^^xsd:dateTime ;
+    prov:wasAssociatedWith <https://github.com/Ashhar-Hussain/ai-support-agent/audit/agent>,
+        <https://github.com/Ashhar-Hussain/ai-support-agent/audit/role/customer> ;
+    ex:allowed true ;
+    ex:argumentsDigest "2204392ce41536e94c55c5403b36289305234fcc5658cba3c71a5e2417ec8929" ;
+    ex:entryHash "e884b8ee9ccd4f3de251fa82615f25ea6f4389c4ff7435977eda3191ab7f116d" ;
+    ex:outcome "ok" ;
+    ex:previousEntryHash "0000000000000000000000000000000000000000000000000000000000000000" ;
+    ex:tool "start_return" .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/confirmation/2> a prov:Activity,
+        ex:HumanConfirmation ;
+    prov:endedAtTime "2026-12-21T15:14:46"^^xsd:dateTime ;
+    prov:wasAssociatedWith <https://github.com/Ashhar-Hussain/ai-support-agent/audit/person/customer> .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/person/customer> a prov:Person .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/role/manager> a prov:Agent,
+        ex:Role ;
+    rdfs:label "manager" .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/role/staff> a prov:Agent,
+        ex:Role ;
+    rdfs:label "staff" .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/role/customer> a prov:Agent,
+        ex:Role ;
+    rdfs:label "customer" .
+
+<https://github.com/Ashhar-Hussain/ai-support-agent/audit/agent> a prov:SoftwareAgent ;
+    rdfs:label "AI support agent" .
+

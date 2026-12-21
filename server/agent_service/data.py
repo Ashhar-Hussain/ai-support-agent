@@ -53,7 +53,8 @@ CREATE TABLE items (order_id TEXT, sku TEXT, name TEXT, size TEXT, qty INTEGER, 
 CREATE TABLE returns (id TEXT PRIMARY KEY, order_id TEXT, item TEXT, reason TEXT, refund DOUBLE PRECISION, created TEXT);
 CREATE TABLE refunds (id TEXT PRIMARY KEY, order_id TEXT, amount DOUBLE PRECISION, role TEXT, created TEXT);
 CREATE TABLE tickets (id TEXT PRIMARY KEY, topic TEXT, details TEXT, email TEXT, order_id TEXT, created TEXT);
-CREATE TABLE audit (ts TEXT, role TEXT, tool TEXT, args TEXT, allowed INTEGER, reason TEXT);
+CREATE TABLE audit (ts TEXT, role TEXT, tool TEXT, args TEXT, allowed INTEGER, reason TEXT,
+                    confirmed INTEGER, prev_hash TEXT, hash TEXT);
 """
 
 
