@@ -13,6 +13,7 @@ import json
 import re
 from datetime import date, datetime
 
+from . import tracing
 from .data import RETURN_DAYS
 from .rbac import authorize
 
@@ -71,7 +72,16 @@ class Tools:
         return {**dict(row), "items": items}
 
     def run(self, name: str, args: dict, role: str, memory: dict, user_said_yes: bool) -> dict:
-        """Runs one tool call with access control, the confirmation rule and the audit log."""
+        """Runs one tool call with access control, the confirmation rule and the audit log, as one trace span.
+        The span records the decision, never the arguments (they can hold emails and order details)."""
+        with tracing.span("tool.run", **{"tool.name": name, "agent.role": role, "tool.confirm_requested": bool(args.get("confirmed"))}) as sp:
+            result = self._run(name, args, role, memory, user_said_yes)
+            tracing.annotate(sp, {"tool.allowed": "error" not in result, "tool.result": result.get("error", "ok"),
+                                  "tool.needs_confirmation": bool(result.get("needs_confirmation")),
+                                  "tool.confirmed": bool(args.get("confirmed")) and "error" not in result})
+            return result
+
+    def _run(self, name: str, args: dict, role: str, memory: dict, user_said_yes: bool) -> dict:
         ok, why = authorize(role, name, args)
         if not ok:
             self._audit(role, name, args, False, why)

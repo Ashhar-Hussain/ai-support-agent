@@ -20,10 +20,11 @@ class OpenAICompat:
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         r = httpx.post(f"{self.base_url}/chat/completions", json=body, headers=headers, timeout=self.timeout)
         r.raise_for_status()
-        msg = r.json()["choices"][0]["message"]
+        data = r.json()
+        msg = data["choices"][0]["message"]
         calls = [{"id": c["id"], "name": c["function"]["name"], "args": json.loads(c["function"].get("arguments") or "{}")}
                  for c in msg.get("tool_calls") or []]
-        return {"content": msg.get("content"), "tool_calls": calls}
+        return {"content": msg.get("content"), "tool_calls": calls, "usage": data.get("usage")}
 
 
 class ScriptedLLM:

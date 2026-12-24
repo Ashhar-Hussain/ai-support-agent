@@ -31,6 +31,7 @@ except ImportError:  # older langgraph
 from . import grounding
 from .data import create_db
 from .lang import detect, is_no, is_yes, reply_lang, t, why
+from . import tracing
 from .llm import from_env
 from .retrieval import Retriever, expand, expansions
 from .tools import TOOL_SPECS, Tools
@@ -85,6 +86,8 @@ class SupportAgent:
         self.tools = Tools(self.db, self.today)
         self.retriever = Retriever(store=store)
         self.llm = llm if llm is not None else (from_env() if use_env_llm else None)
+        if self.llm is not None:
+            self.llm = tracing.TracedLLM(self.llm)               # one span per model call (latency, tokens)
         self.graph = self._build()
 
     # ---------- graph ----------
@@ -110,12 +113,20 @@ class SupportAgent:
 
     def chat(self, session_id: str, message: str, role: str = "customer") -> dict:
         t0 = time.perf_counter()
-        out = self.graph.invoke({"message": message, "role": role}, config={"configurable": {"thread_id": session_id}})
+        # one trace per turn; the session is recorded only as a hash, and the message only by its length
+        with tracing.span("agent.chat", **{"session.ref": tracing.session_ref(session_id), "agent.role": role,
+                                           "message.chars": len(message)}) as sp:
+            out = self.graph.invoke({"message": message, "role": role}, config={"configurable": {"thread_id": session_id}})
+            ms = round((time.perf_counter() - t0) * 1000, 1)
+            tracing.annotate(sp, {"agent.route": out["route"], "agent.lang": out["lang"], "agent.grounded": out.get("grounded"),
+                                  "answer.sources": len(out.get("sources", [])), "tools.calls": len(out.get("steps", [])),
+                                  "latency_ms": ms})
         return {"reply": out["answer"], "lang": out["lang"], "route": out["route"], "steps": out.get("steps", []),
                 "sources": out.get("sources", []), "grounded": out.get("grounded"), "removed": out.get("removed", []),
-                "trace": out.get("trace", []), "ms": round((time.perf_counter() - t0) * 1000, 1)}
+                "trace": out.get("trace", []), "ms": ms}
 
     # ---------- nodes ----------
+    @tracing.node("start")
     def start(self, s: State) -> dict:
         memory = dict(s.get("memory") or {})
         # a reply that is only an email, order number or figure keeps the language of the conversation
@@ -125,6 +136,7 @@ class SupportAgent:
         return {"lang": lang, "memory": memory, "steps": [], "hits": [], "draft": "", "answer": "",
                 "sources": [], "grounded": None, "removed": [], "trace": ["start"], "route": ""}
 
+    @tracing.node("supervisor")
     def supervisor(self, s: State) -> dict:
         msg, mem = s["message"], s["memory"]
         if INJECTION.search(msg):
@@ -193,6 +205,7 @@ class SupportAgent:
         chosen = chosen[:3] or [order[0]]
         return " ".join(x for x in order if x in chosen)
 
+    @tracing.node("knowledge_agent")
     def knowledge_agent(self, s: State) -> dict:
         lang, msg = reply_lang(s["lang"]), s["message"]
         hits = self.retriever.search(msg, lang, k=6)
@@ -219,6 +232,7 @@ class SupportAgent:
             draft, sources = extractive, sources[:1]
         return {"hits": hit_dicts, "draft": draft or extractive, "sources": sources, "trace": s["trace"] + ["knowledge_agent"]}
 
+    @tracing.node("grounding_check")
     def grounding_check(self, s: State) -> dict:
         lang = s["lang"]
         if not s["draft"]:
@@ -229,12 +243,14 @@ class SupportAgent:
             return {"answer": t("dont_know", lang), "grounded": False, "removed": res["removed"], "sources": [], "trace": s["trace"] + ["grounding_check"]}
         return {"answer": res["answer"], "grounded": res["grounded"], "removed": res["removed"], "trace": s["trace"] + ["grounding_check"]}
 
+    @tracing.node("handoff_agent")
     def handoff_agent(self, s: State) -> dict:
         steps = list(s["steps"])
         result = self.tools.run("handoff_to_human", {"reason": s["message"][:120]}, s["role"], s["memory"], False)
         steps.append({"tool": "handoff_to_human", "args": {"reason": s["message"][:120]}, "result": result})
         return {"answer": t("handoff", s["lang"]), "steps": steps, "trace": s["trace"] + ["handoff_agent"]}
 
+    @tracing.node("respond")
     def respond(self, s: State) -> dict:
         lang, ans = s["lang"], s.get("answer") or ""
         if s["route"] == "blocked":
@@ -246,6 +262,7 @@ class SupportAgent:
         return {"answer": ans, "trace": s["trace"] + ["respond"]}
 
     # ---------- action agent ----------
+    @tracing.node("action_agent")
     def action_agent(self, s: State) -> dict:
         if self.llm and not (s["memory"].get("pending") and (is_yes(s["message"]) or is_no(s["message"]))):
             return self._llm_action(s)

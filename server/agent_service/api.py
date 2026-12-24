@@ -8,10 +8,12 @@ from fastapi import FastAPI, Header
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
+from . import tracing
 from .graph import SupportAgent
 from .rbac import role_from_key
 from .voice import build_router
 
+tracing.setup()                                         # off unless AGENT_TRACING is console or otlp
 app = FastAPI(title="Summit Lark support agent (LangGraph)", version="0.1.0")
 agent = SupportAgent(store=os.getenv("VECTOR_STORE", "faiss"))
 app.include_router(build_router(agent))

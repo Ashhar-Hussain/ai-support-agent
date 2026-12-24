@@ -75,6 +75,43 @@ python -m agent_service.provenance      # demo session -> eval/audit_provenance_
 
 `tests/test_provenance.py` exports a real session and checks that it passes, then shows that each rule catches its problem: a changed or deleted entry, an action without a recorded confirmation, an allowed staff refund over the limit, and an email address in the record.
 
+## Tracing
+
+Every turn is one OpenTelemetry trace: a root span `agent.chat`, a span for each graph node, and spans for every model call (`llm.chat`, with latency and token counts) and every tool call (`tool.run`, with the decision: allowed or denied, waiting for confirmation, confirmed). The spans never hold the customer's words, email addresses or order details: a session is stored only as a short hash, and a test checks that nothing personal reaches any span.
+
+```bash
+AGENT_TRACING=console uvicorn agent_service.api:app    # print each span
+AGENT_TRACING=otlp OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 uvicorn agent_service.api:app
+                                                       # to Jaeger, Grafana Tempo, Arize Phoenix or Langfuse
+                                                       # (pip install opentelemetry-exporter-otlp-proto-http)
+python -m agent_service.tracing                        # trace a short demo conversation
+```
+
+The demo (FAISS, no model) prints one tree per turn: a policy question, an order lookup, and a refund that a customer is not allowed to make.
+
+```
+agent.chat  12.0 ms  [route=knowledge, lang=en, grounded=True, sources=1, calls=0, latency_ms=12.4, role=customer]
+  node.start  0.5 ms  [lang=en]
+  node.supervisor  0.1 ms  [route=knowledge]
+  node.knowledge_agent  2.4 ms  [hits=6, top_score=0.348, sources=1]
+  node.grounding_check  0.6 ms  [grounded=True, removed_sentences=0]
+  node.respond  0.0 ms
+agent.chat  6.1 ms  [route=action, lang=en, sources=0, calls=1, latency_ms=6.1, role=customer]
+  node.start  0.0 ms  [lang=en]
+  node.supervisor  0.0 ms  [route=action]
+  node.action_agent  1.4 ms  [calls=1]
+    tool.run  0.6 ms  [name=get_order, allowed=True, result=ok, confirmed=False, needs_confirmation=False, role=customer]
+  node.respond  0.0 ms
+agent.chat  5.1 ms  [route=action, lang=en, sources=0, calls=1, latency_ms=5.2, role=customer]
+  node.start  0.0 ms  [lang=en]
+  node.supervisor  0.0 ms  [route=action]
+  node.action_agent  0.5 ms  [calls=1]
+    tool.run  0.3 ms  [name=issue_refund, allowed=False, result=denied, confirmed=False, needs_confirmation=False, role=customer]
+  node.respond  0.0 ms
+```
+
+LangGraph can also send its own runs to LangSmith when `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` are set. `tests/test_tracing.py` checks the shape of a trace, the tool decisions, the confirmation step, model-call spans with token counts, and that no personal data reaches any span.
+
 ## Phone calls (Twilio)
 
 Callers speak; Twilio turns the speech into text and posts it to `/voice/reply`; the agent answers; and the reply goes back as TwiML for Twilio to read aloud. The same rules apply as in chat: a return or refund still needs the caller's yes.
@@ -101,7 +138,7 @@ Callers speak; Twilio turns the speech into text and posts it to `/voice/reply`;
 | Prompt injection and handoff | 5 / 5 | 5 / 5 | 5 / 5 |
 | **All turns** | **56 / 56** | **56 / 56** | **56 / 56** |
 
-Routing was right on every turn. The median turn takes about 5 ms on a CPU without an LLM. `pytest` runs 76 more tests, including 9 for the MCP server and 7 for the provenance checks, and each retrieval test runs on all three stores. CI runs the tests and the evaluation twice: on SQLite and on PostgreSQL 16.
+Routing was right on every turn. The median turn takes about 5 ms on a CPU without an LLM. `pytest` runs 83 more tests, including 9 for the MCP server, 7 for the provenance checks and 7 for tracing, and each retrieval test runs on all three stores. CI runs the tests and the evaluation twice: on SQLite and on PostgreSQL 16.
 
 These cases were written while the service was built. They show the behaviour works as designed; they are not a blind benchmark. With an LLM connected, routing, answers and tool choice handle freer wording, and the same guardrails still apply because they live in the tool code.
 
@@ -110,7 +147,7 @@ These cases were written while the service was built. They show the behaviour wo
 ```bash
 cd server
 pip install -r requirements-dev.txt
-pytest -q                                  # 76 tests, no network
+pytest -q                                  # 83 tests, no network
 DATABASE_URL=postgresql://user:pass@localhost/db pytest -q   # the same tests on PostgreSQL
 python -m eval.run_eval                    # scores all three stores, writes eval/results.json
 uvicorn agent_service.api:app --port 8000
@@ -143,6 +180,7 @@ docker run -p 8000:8000 -e STAFF_API_KEY=... -e MANAGER_API_KEY=... support-agen
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | not set | Any OpenAI-compatible API: OpenAI, Groq, OpenRouter, or a local Ollama or vLLM server. Not set: rule-based routing and answers quoted from the articles |
 | `STAFF_API_KEY`, `MANAGER_API_KEY` | not set | Keys for the staff and manager roles. No key or another key: customer |
 | `MCP_API_KEY` | not set | The MCP server's role: the staff or manager key, or nothing for customer |
+| `AGENT_TRACING` | not set | `console` or `otlp` to turn on OpenTelemetry tracing (see Tracing); `OTEL_EXPORTER_OTLP_ENDPOINT` sets the collector |
 
 ## Layout
 
@@ -155,6 +193,7 @@ agent_service/db.py          SQLite or PostgreSQL, with rows read by position or
 agent_service/voice.py       Twilio phone calls: signed webhooks in, TwiML out
 agent_service/mcp_server.py  MCP server: help search and tools, with confirmation by elicitation
 agent_service/provenance.py  audit log as PROV-O, hash chain check, SHACL rules (shapes.ttl)
+agent_service/tracing.py     OpenTelemetry spans for turns, nodes, tools and model calls, with no personal data
 agent_service/rbac.py        roles and limits
 agent_service/lang.py        language detection, yes and no, reply templates in English and Urdu
 agent_service/llm.py         OpenAI-compatible client and a scripted model for tests
