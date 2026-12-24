@@ -146,7 +146,7 @@ These cases were written while the service was built. They show the behaviour wo
 
 ```bash
 cd server
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt          # or, exactly as CI: pip install --require-hashes -r requirements-dev.lock
 pytest -q                                  # 83 tests, no network
 DATABASE_URL=postgresql://user:pass@localhost/db pytest -q   # the same tests on PostgreSQL
 python -m eval.run_eval                    # scores all three stores, writes eval/results.json
@@ -167,6 +167,24 @@ With Docker:
 ```bash
 docker build -t support-agent server
 docker run -p 8000:8000 -e STAFF_API_KEY=... -e MANAGER_API_KEY=... support-agent
+```
+
+## Supply chain
+
+Docker and CI install exact versions, checked by hash: `requirements.lock` (161 packages) and `requirements-dev.lock` (the same plus pytest), made from `requirements.txt` with `uv pip compile --universal --python-version 3.12 --generate-hashes`. `pip install --require-hashes` refuses any file whose hash differs, so a changed file or a new, hijacked release cannot be installed by accident. The GitHub Actions are pinned to commit hashes, and the workflows can only read the repository.
+
+The `supply chain` workflow runs when dependencies change and every Monday:
+
+- `scripts/check_lock.py` fails if a package in `requirements.txt` is missing from a lock, if any pin has no hash, or if the two locks disagree;
+- `pip-audit` looks up every locked version in PyPI's vulnerability data, and `scripts/check_audit.py` fails on any finding that is not a reviewed exception in `audit-exceptions.json`. Each exception says why it does not reach this service (for example, ChromaDB server flaws when Chroma only runs as an in-memory client) and gives a warning as soon as a fixed version exists;
+- `npm audit` checks the packages the web demo ships.
+
+After editing `requirements.txt`, make the locks again:
+
+```bash
+uv pip compile requirements.txt --universal --python-version 3.12 --generate-hashes --no-header --annotation-style line -o requirements.lock
+uv pip compile requirements-dev.txt --universal --python-version 3.12 --generate-hashes --no-header --annotation-style line -o requirements-dev.lock
+python scripts/check_lock.py
 ```
 
 ## Settings
@@ -200,6 +218,7 @@ agent_service/llm.py         OpenAI-compatible client and a scripted model for t
 agent_service/data.py        help articles in two languages, products, demo orders in SQLite
 agent_service/api.py         FastAPI: /health, /chat, /graph, /voice
 eval/                        conversation cases and the scoring script
+scripts/                     lock and vulnerability checks used by the supply-chain workflow
 tests/                       pytest suite
 ```
 

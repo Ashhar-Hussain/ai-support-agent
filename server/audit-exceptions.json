@@ -1,0 +1,23 @@
+{
+  "note": "Known vulnerabilities in locked packages that do not reach this service. Each entry is reviewed by hand; scripts/check_audit.py warns once a fixed version exists.",
+  "exceptions": [
+    {"package": "chromadb", "id": "PYSEC-2026-311", "reviewed": "2026-12-24",
+     "reason": "Pre-authentication code injection in the ChromaDB server. The service runs Chroma only as an in-memory embedded client (EphemeralClient in agent_service/retrieval.py) and starts no Chroma server. No fixed release yet."},
+    {"package": "chromadb", "id": "PYSEC-2026-3813", "reviewed": "2026-12-24",
+     "reason": "Missing authorization checks in the ChromaDB server. No Chroma server or authentication provider is used. No fixed release yet."},
+    {"package": "chromadb", "id": "PYSEC-2026-3814", "reviewed": "2026-12-24",
+     "reason": "Code injection by an authenticated user of the ChromaDB server. No Chroma server is started. No fixed release yet."},
+    {"package": "chromadb", "id": "PYSEC-2026-3815", "reviewed": "2026-12-24",
+     "reason": "Flaw in ChromaDB's SimpleRBACAuthorizationProvider. The service does not use Chroma authorization; its own roles are in agent_service/rbac.py. No fixed release yet."},
+    {"package": "orjson", "id": "PYSEC-2026-4403", "reviewed": "2026-12-24",
+     "reason": "orjson comes in only through chromadb; the service's own code never calls it. No fixed release yet."},
+    {"package": "orjson", "id": "PYSEC-2026-4404", "reviewed": "2026-12-24",
+     "reason": "orjson comes in only through chromadb; the service's own code never calls it. No fixed release yet."},
+    {"package": "orjson", "id": "PYSEC-2026-4405", "reviewed": "2026-12-24",
+     "reason": "orjson comes in only through chromadb; the service's own code never calls it. No fixed release yet."},
+    {"package": "orjson", "id": "PYSEC-2026-4406", "reviewed": "2026-12-24",
+     "reason": "orjson comes in only through chromadb; the service's own code never calls it. No fixed release yet."},
+    {"package": "pillow", "id": "CVE-2026-137940", "reviewed": "2026-12-24",
+     "reason": "Integer overflow in Pillow's ImageMath. Pillow comes in only through llama-index-core, and the service processes no images. No fixed release yet."}
+  ]
+}

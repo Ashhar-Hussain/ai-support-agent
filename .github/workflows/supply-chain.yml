@@ -1,0 +1,41 @@
+name: supply chain
+# Every package is pinned by hash (server/requirements*.lock, web/package-lock.json), and this
+# workflow checks the pins and looks for known vulnerabilities: when dependencies change, and every
+# Monday, because new advisories appear for packages that have not changed.
+on:
+  push:
+    paths: ['server/requirements*', 'server/audit-exceptions.json', 'server/scripts/**', 'web/package*.json', '.github/workflows/**']
+  pull_request:
+    paths: ['server/requirements*', 'server/audit-exceptions.json', 'server/scripts/**', 'web/package*.json', '.github/workflows/**']
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Lock files match the requirements, and every package has a hash
+        run: python server/scripts/check_lock.py
+      - name: Known vulnerabilities (pip-audit), except reviewed ones
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit --require-hashes --disable-pip -r server/requirements.lock -f json -o audit.json --progress-spinner off || true
+          python server/scripts/check_audit.py audit.json
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Known vulnerabilities in the packages the site ships (npm audit)
+        run: npm audit --omit=dev --audit-level=high
