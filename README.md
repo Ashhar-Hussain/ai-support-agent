@@ -12,7 +12,7 @@ A customer-support agent that does the work, not just the talking. It looks up o
 
 **Backend service: [`server/`](server/README.md)**. The same store as a Python service: a LangGraph multi-agent graph, hybrid RAG over FAISS, ChromaDB or a LlamaIndex index, function-calling tools with role-based access and a hash-chained audit log exported as W3C PROV-O and checked with SHACL, a check that removes made-up sentences, English and Urdu, SQLite or PostgreSQL, phone calls through Twilio, an MCP server for Claude Desktop and other agents, OpenTelemetry tracing of every turn, node, tool and model call (with no personal data in the spans), hash-pinned dependencies with a weekly vulnerability audit, FastAPI and Docker. It passes 56 of 56 evaluation turns with each of the three vector stores.
 
-![AI support agent with tools](assets/cover.png)
+![The demo: a return waits for the customer's yes, then runs; a prompt injection is refused. Right: every tool call with its arguments and result](assets/demo.gif)
 
 ## What it can do
 
